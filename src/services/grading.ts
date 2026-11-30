@@ -34,6 +34,8 @@ export interface GradingPayload {
   rose_type: RoseType;
   source_warehouse: string;
   bucket_id: string;
+  /** The stem length picked at grading; left out, the bunch keeps the one on its tag. */
+  stem_length?: string;
 }
 
 interface RawBunchResp {
