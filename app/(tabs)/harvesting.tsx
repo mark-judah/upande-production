@@ -25,6 +25,8 @@ function openScanner(onScan: (code: string) => void) {
 
 type Mode = 'standards' | 'sprays';
 
+const HARVEST_COMPANY = 'Karen Roses';
+
 export default function HarvestingScreen() {
   const [mode, setMode] = useState<Mode>('standards');
 
@@ -33,6 +35,10 @@ export default function HarvestingScreen() {
   const farms = useCropCycleStore((s) => s.farms);
   const loadPickers = useCropCycleStore((s) => s.loadPickers);
   const pickersLoading = useCropCycleStore((s) => s.pickersLoading);
+  // Servers that don't send the farm's company yet keep the full list.
+  const harvestFarms = farms.some((f) => f.company)
+    ? farms.filter((f) => f.company === HARVEST_COMPANY)
+    : farms;
 
   const farmGreenhouses = useHarvestingStore((s) => s.farmGreenhouses);
   const farmGreenhousesLoading = useHarvestingStore((s) => s.farmGreenhousesLoading);
@@ -113,7 +119,7 @@ export default function HarvestingScreen() {
           label="Farm"
           value={farm}
           onChange={setFarm}
-          options={farms.map((f) => ({ value: f.name, label: f.label }))}
+          options={harvestFarms.map((f) => ({ value: f.name, label: f.label }))}
           placeholder={pickersLoading ? 'Loading farms…' : 'Select farm'}
           disabled={pickersLoading}
         />
