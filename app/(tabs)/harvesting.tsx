@@ -25,6 +25,8 @@ function openScanner(onScan: (code: string) => void) {
 
 type Mode = 'standards' | 'sprays';
 
+const HARVEST_COMPANY = 'Karen Roses';
+
 export default function HarvestingScreen() {
   const [mode, setMode] = useState<Mode>('standards');
 
@@ -33,6 +35,10 @@ export default function HarvestingScreen() {
   const farms = useCropCycleStore((s) => s.farms);
   const loadPickers = useCropCycleStore((s) => s.loadPickers);
   const pickersLoading = useCropCycleStore((s) => s.pickersLoading);
+  // Servers that don't send the farm's company yet keep the full list.
+  const harvestFarms = farms.some((f) => f.company)
+    ? farms.filter((f) => f.company === HARVEST_COMPANY)
+    : farms;
 
   const farmGreenhouses = useHarvestingStore((s) => s.farmGreenhouses);
   const farmGreenhousesLoading = useHarvestingStore((s) => s.farmGreenhousesLoading);
@@ -113,7 +119,7 @@ export default function HarvestingScreen() {
           label="Farm"
           value={farm}
           onChange={setFarm}
-          options={farms.map((f) => ({ value: f.name, label: f.label }))}
+          options={harvestFarms.map((f) => ({ value: f.name, label: f.label }))}
           placeholder={pickersLoading ? 'Loading farms…' : 'Select farm'}
           disabled={pickersLoading}
         />
@@ -375,6 +381,9 @@ function StandardsForm({ farm, greenhouse }: { farm: string; greenhouse: string 
 
 /* ─── Sprays: grading flow (harvester → bucket → bunch → auto-validate+submit) ──── */
 
+/** An older bunch tag printed with a stem length: grading may keep it. New tags carry none. */
+const FROM_TAG = '__tag__';
+
 function SpraysForm({ farm, greenhouse }: { farm: string; greenhouse: string }) {
   const { showSuccess, showError } = useToast();
   const acting = useGradingStore((s) => s.acting);
@@ -383,12 +392,20 @@ function SpraysForm({ farm, greenhouse }: { farm: string; greenhouse: string }) 
   // Same greenhouse-scoped employees the Harvest (Standards) form uses —
   // reused as-is, not a second copy. loadGreenhouseData is cached per
   // greenhouse (see harvestingStore), so this is a no-op if the Standards
-  // tab already loaded this same greenhouse. Stem length is NOT picked here
-  // — the backend derives it from the bunch's own QR/stored data, same as
-  // before the grader scan was replaced with this dropdown.
+  // tab already loaded this same greenhouse.
   const employees = useHarvestingStore((s) => s.employees);
+  // what the greenhouse grows: a bunch of any other variety is refused here
+  const grown = useHarvestingStore((s) => s.varieties);
   const ghDataLoading = useHarvestingStore((s) => s.ghDataLoading);
   const loadGreenhouseData = useHarvestingStore((s) => s.loadGreenhouseData);
+  // The stem length is assigned here at grading; "As on the bunch tag" keeps the one the tag was printed with.
+  const stemLengths = useHarvestingStore((s) => s.stemLengths);
+  const stemLengthsLoading = useHarvestingStore((s) => s.stemLengthsLoading);
+  const loadStemLengths = useHarvestingStore((s) => s.loadStemLengths);
+  const [stemLength, setStemLength] = useState('');
+  useEffect(() => {
+    loadStemLengths();
+  }, [loadStemLengths]);
 
   const [bucketRaw, setBucketRaw] = useState('');
   const [harvester, setHarvester] = useState('');
@@ -472,6 +489,11 @@ function SpraysForm({ farm, greenhouse }: { farm: string; greenhouse: string }) 
       setBunchRaw('');
       return;
     }
+    if (!stemLength) {
+      showError('Pick the stem length before scanning bunches.');
+      setBunchRaw('');
+      return;
+    }
     (async () => {
       const outcome = await validateAndGrade({
         farm,
@@ -482,6 +504,7 @@ function SpraysForm({ farm, greenhouse }: { farm: string; greenhouse: string }) 
         rose_type: 'Spray Roses',
         source_warehouse: greenhouse,
         bucket_id: bucketId,
+        ...(stemLength !== FROM_TAG ? { stem_length: stemLength } : {}),
       });
       if (outcome.ok) {
         // Bucket + harvester are retained — only clear the bunch field so
@@ -504,6 +527,7 @@ function SpraysForm({ farm, greenhouse }: { farm: string; greenhouse: string }) 
     setBucketRaw('');
     setHarvester('');
     setBunchRaw('');
+    setStemLength('');
     setGradedCount(0);
   };
 
@@ -518,12 +542,33 @@ function SpraysForm({ farm, greenhouse }: { farm: string; greenhouse: string }) 
           <Alert tone="warn">Pick a farm and greenhouse before scanning.</Alert>
         ) : null}
 
+        {canScan && !ghDataLoading ? (
+          <View style={s.bucketContents}>
+            <Text style={s.bucketContentsLabel}>
+              Grown in {greenhouse} · {grown.length}
+            </Text>
+            {grown.length ? (
+              grown.map((v) => (
+                <View key={v.name} style={s.bucketRow}>
+                  <Text style={s.bucketVariety} numberOfLines={1}>
+                    {v.label}
+                  </Text>
+                  <Text style={s.bucketStems}>{v.isSprayRose ? 'Spray' : v.itemGroup || ''}</Text>
+                </View>
+              ))
+            ) : (
+              <Text style={s.bucketEmpty}>No varieties recorded for this greenhouse.</Text>
+            )}
+          </View>
+        ) : null}
+
         {sessionActive ? (
           <View style={s.session}>
             <View style={{ flex: 1 }}>
               <Text style={s.sessionLabel}>Active session</Text>
               <Text style={s.sessionValue} numberOfLines={1}>
                 Bucket {bucketId} · {harvesterLabel}
+                {stemLength !== FROM_TAG ? ` · ${stemLength}` : ''}
               </Text>
             </View>
             <View style={s.sessionBadge}>
@@ -564,6 +609,19 @@ function SpraysForm({ farm, greenhouse }: { farm: string; greenhouse: string }) 
               !canScan ? 'Pick a greenhouse first' : ghDataLoading ? 'Loading…' : 'Pick the harvester'
             }
             disabled={!canScan || ghDataLoading}
+          />
+        </View>
+
+        <View style={{ marginBottom: spacing.md }}>
+          <Dropdown
+            label="Stem length"
+            value={stemLength}
+            onChange={setStemLength}
+            options={stemLengths
+              .map((l) => ({ value: l.name, label: l.label }))
+              .concat([{ value: FROM_TAG, label: 'As on the bunch tag (older tags)' }])}
+            placeholder={stemLengthsLoading ? 'Loading…' : 'Pick the stem length'}
+            disabled={stemLengthsLoading}
           />
         </View>
 
