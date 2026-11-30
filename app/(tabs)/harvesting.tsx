@@ -388,6 +388,8 @@ function SpraysForm({ farm, greenhouse }: { farm: string; greenhouse: string }) 
   // greenhouse (see harvestingStore), so this is a no-op if the Standards
   // tab already loaded this same greenhouse.
   const employees = useHarvestingStore((s) => s.employees);
+  // what the greenhouse grows: a bunch of any other variety is refused here
+  const grown = useHarvestingStore((s) => s.varieties);
   const ghDataLoading = useHarvestingStore((s) => s.ghDataLoading);
   const loadGreenhouseData = useHarvestingStore((s) => s.loadGreenhouseData);
   // The stem length is assigned here at grading; "As on the bunch tag" keeps the one the tag was printed with.
@@ -527,6 +529,26 @@ function SpraysForm({ farm, greenhouse }: { farm: string; greenhouse: string }) 
       <Card>
         {!canScan ? (
           <Alert tone="warn">Pick a farm and greenhouse before scanning.</Alert>
+        ) : null}
+
+        {canScan && !ghDataLoading ? (
+          <View style={s.bucketContents}>
+            <Text style={s.bucketContentsLabel}>
+              Grown in {greenhouse} · {grown.length}
+            </Text>
+            {grown.length ? (
+              grown.map((v) => (
+                <View key={v.name} style={s.bucketRow}>
+                  <Text style={s.bucketVariety} numberOfLines={1}>
+                    {v.label}
+                  </Text>
+                  <Text style={s.bucketStems}>{v.isSprayRose ? 'Spray' : v.itemGroup || ''}</Text>
+                </View>
+              ))
+            ) : (
+              <Text style={s.bucketEmpty}>No varieties recorded for this greenhouse.</Text>
+            )}
+          </View>
         ) : null}
 
         {sessionActive ? (
