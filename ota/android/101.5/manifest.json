@@ -1,13 +1,13 @@
 {
-  "id": "f313550b-5b20-418c-9fb9-a391c433862e",
-  "createdAt": "2026-11-26T21:01:18.699Z",
+  "id": "89598ddf-4efe-41b8-a815-841622be63c8",
+  "createdAt": "2026-11-30T18:05:20.229Z",
   "runtimeVersion": "101.5",
   "launchAsset": {
-    "hash": "1lV-Wpbg6os0SNv8SAYB8Fg7gJhNMEOKBRvZRlIWbEE",
-    "key": "entry-1d872c0cef165aad112930e5ee6e4ac4",
+    "hash": "5vqd_Zi5XfcmLDuo7ETMcOooIG5NzRynVSBrLT1ihDw",
+    "key": "entry-c2620a41527c441efa0c85608d313664",
     "contentType": "application/javascript",
     "fileExtension": ".hbc",
-    "url": "https://mark-judah.github.io/upande-production/ota/android/101.5/_expo/static/js/android/entry-1d872c0cef165aad112930e5ee6e4ac4.hbc"
+    "url": "https://mark-judah.github.io/upande-production/ota/android/101.5/_expo/static/js/android/entry-c2620a41527c441efa0c85608d313664.hbc"
   },
   "assets": [
     {
@@ -611,7 +611,7 @@
     "expoClient": {
       "name": "Upande Production",
       "slug": "upande-production",
-      "version": "1.5.5",
+      "version": "1.5.6",
       "platforms": [
         "ios",
         "android"
@@ -645,7 +645,7 @@
           "android.permission.FOREGROUND_SERVICE",
           "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
         ],
-        "versionCode": 105505
+        "versionCode": 105506
       },
       "plugins": [
         "./plugins/withReleaseSigning",
@@ -719,7 +719,7 @@
       "runtimeVersion": "101.5",
       "sdkVersion": "58.0.0"
     },
-    "appVersion": "1.5.5",
-    "publishedAt": "2026-11-26T21:01:18.726Z"
+    "appVersion": "1.5.6",
+    "publishedAt": "2026-11-30T18:05:20.260Z"
   }
 }
