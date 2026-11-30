@@ -375,7 +375,7 @@ function StandardsForm({ farm, greenhouse }: { farm: string; greenhouse: string 
 
 /* ─── Sprays: grading flow (harvester → bucket → bunch → auto-validate+submit) ──── */
 
-/** Grading keeps the stem length the bunch tag was printed with. */
+/** An older bunch tag printed with a stem length: grading may keep it. New tags carry none. */
 const FROM_TAG = '__tag__';
 
 function SpraysForm({ farm, greenhouse }: { farm: string; greenhouse: string }) {
@@ -396,7 +396,7 @@ function SpraysForm({ farm, greenhouse }: { farm: string; greenhouse: string }) 
   const stemLengths = useHarvestingStore((s) => s.stemLengths);
   const stemLengthsLoading = useHarvestingStore((s) => s.stemLengthsLoading);
   const loadStemLengths = useHarvestingStore((s) => s.loadStemLengths);
-  const [stemLength, setStemLength] = useState(FROM_TAG);
+  const [stemLength, setStemLength] = useState('');
   useEffect(() => {
     loadStemLengths();
   }, [loadStemLengths]);
@@ -483,6 +483,11 @@ function SpraysForm({ farm, greenhouse }: { farm: string; greenhouse: string }) 
       setBunchRaw('');
       return;
     }
+    if (!stemLength) {
+      showError('Pick the stem length before scanning bunches.');
+      setBunchRaw('');
+      return;
+    }
     (async () => {
       const outcome = await validateAndGrade({
         farm,
@@ -516,7 +521,7 @@ function SpraysForm({ farm, greenhouse }: { farm: string; greenhouse: string }) 
     setBucketRaw('');
     setHarvester('');
     setBunchRaw('');
-    setStemLength(FROM_TAG);
+    setStemLength('');
     setGradedCount(0);
   };
 
@@ -606,10 +611,10 @@ function SpraysForm({ farm, greenhouse }: { farm: string; greenhouse: string }) 
             label="Stem length"
             value={stemLength}
             onChange={setStemLength}
-            options={[{ value: FROM_TAG, label: 'As on the bunch tag' }].concat(
-              stemLengths.map((l) => ({ value: l.name, label: l.label })),
-            )}
-            placeholder={stemLengthsLoading ? 'Loading…' : 'As on the bunch tag'}
+            options={stemLengths
+              .map((l) => ({ value: l.name, label: l.label }))
+              .concat([{ value: FROM_TAG, label: 'As on the bunch tag (older tags)' }])}
+            placeholder={stemLengthsLoading ? 'Loading…' : 'Pick the stem length'}
             disabled={stemLengthsLoading}
           />
         </View>
