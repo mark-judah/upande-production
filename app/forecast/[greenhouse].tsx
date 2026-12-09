@@ -20,6 +20,8 @@ import { borderRadius, colors, fontFamily, fontSize, spacing } from '@/src/theme
 import { useHarvestingStore } from '@/src/stores/harvestingStore';
 import { useProductionProjectionStore } from '@/src/stores/productionProjectionStore';
 import type { ProjectionUpdateRow } from '@/src/services/production-projection';
+import { ForecastDaysSheet } from '@/src/components/ForecastDaysSheet';
+import { Segmented } from '@/src/components/Segmented';
 
 const COLOUR_BG: Record<string, string> = {
   RED: '#FEE2E2', PINK: '#FCE7F3', WHITE: '#F4F4F5',
@@ -50,7 +52,17 @@ export default function ForecastGreenhouseScreen() {
   const saveProjection = useProductionProjectionStore((s) => s.save);
   const clearProjection = useProductionProjectionStore((s) => s.clear);
 
-  const year = String(new Date().getFullYear());
+  // the current year; in its last 2 months (from 1 November) the next year too, to forecast ahead
+  const today = new Date();
+  const thisYear = today.getFullYear();
+  const nextYearOpen = today.getMonth() >= 10;
+  const [year, setYear] = useState(String(thisYear));
+  const yearOptions = useMemo(
+    () => [thisYear, ...(nextYearOpen ? [thisYear + 1] : [])].map((y) => ({ value: String(y), label: String(y) })),
+    [thisYear, nextYearOpen],
+  );
+  // the week whose per-day breakdown is open
+  const [daysWeek, setDaysWeek] = useState<{ weekNo: number; name: string; total: number } | null>(null);
   const currentWeek = useMemo(() => getISOWeek(new Date()), []);
 
   const [refreshing, setRefreshing] = useState(false);
@@ -165,6 +177,11 @@ export default function ForecastGreenhouseScreen() {
         bottomOffset={20}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
+        {yearOptions.length > 1 ? (
+          <View style={{ marginBottom: spacing.md }}>
+            <Segmented value={year} options={yearOptions} onChange={setYear} />
+          </View>
+        ) : null}
         {ghDataLoading ? (
           <Spinner label="Loading varieties…" />
         ) : varieties.length === 0 ? (
@@ -251,7 +268,7 @@ export default function ForecastGreenhouseScreen() {
 
             <Text style={s.weeksTitle}>Weekly {viewMode === 'edit' ? 'projections' : 'comparison'}</Text>
             {projection.weeks.map((w) => {
-              const isCurrent = w.weekNo === currentWeek;
+              const isCurrent = year === String(thisYear) && w.weekNo === currentWeek;
               const edited = editedForecasts[w.name];
               // Kept as typed text, so clearing the box to type a new number
               // shows it empty instead of snapping back to the saved value.
@@ -296,6 +313,14 @@ export default function ForecastGreenhouseScreen() {
                             !w.editable && s.revisedInputLocked,
                           ]}
                         />
+                        <TouchableOpacity
+                          onPress={() => setDaysWeek({ weekNo: w.weekNo, name: w.name, total: Number(revisedText) || 0 })}
+                          hitSlop={6}
+                          style={s.perDayBtn}
+                        >
+                          <Ionicons name="calendar-outline" size={13} color={colors.primary} />
+                          <Text style={s.perDayText}>Per day</Text>
+                        </TouchableOpacity>
                       </View>
                     </View>
                   ) : (
@@ -329,6 +354,18 @@ export default function ForecastGreenhouseScreen() {
           </View>
         ) : null}
       </KeyboardAwareScrollView>
+      <ForecastDaysSheet
+        visible={!!daysWeek}
+        onClose={() => setDaysWeek(null)}
+        projectionName={projection?.name ?? ''}
+        weekNo={daysWeek?.weekNo ?? null}
+        weekTotal={daysWeek?.total ?? 0}
+        onSaved={() => {
+          // the week's revised total is now the days' sum: drop the typed value and reload
+          if (daysWeek) setEditedForecasts((p) => { const n = { ...p }; delete n[daysWeek.name]; return n; });
+          if (variety) fetchProjection(greenhouse, variety, year);
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -366,6 +403,8 @@ function Metric({
 }
 
 const s = StyleSheet.create({
+  perDayBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6, alignSelf: 'flex-end' },
+  perDayText: { fontFamily: fontFamily.semiBold, fontSize: fontSize.xs, color: colors.primary },
   header: {
     flexDirection: 'row', alignItems: 'center',
     paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
