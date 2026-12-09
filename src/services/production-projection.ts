@@ -23,6 +23,31 @@ export interface ProductionProjection {
   weeks: ProjectionWeek[];
 }
 
+/** One day of a forecast week's breakdown. */
+export interface ForecastDay {
+  date: string;
+  weekday: string;
+  stems: number;
+  note: string;
+}
+
+export interface ForecastWeekDays {
+  weekNo: number;
+  weekTotal: number;
+  /** "saved", "last 4 weeks" (the greenhouse's harvest pattern) or "even". */
+  source: string;
+  editable: boolean;
+  days: ForecastDay[];
+}
+
+type RawForecastWeekDays = {
+  week_no?: number;
+  week_total?: number;
+  source?: string;
+  editable?: boolean;
+  days?: { date?: string; weekday?: string; stems?: number; note?: string }[];
+};
+
 export interface ProjectionUpdateRow {
   name: string;
   revised_forecast?: number;
@@ -175,6 +200,52 @@ export const productionProjectionApi = {
         timeout: 90000,
       });
       return toProjection(res.data ?? {});
+    } catch (err) {
+      throw mapAxiosError(err);
+    }
+  },
+
+  /** A forecast week broken down per day (Mon..Sun): its saved days, else the week's total split by the
+   *  greenhouse's recent harvest pattern. `weekTotal`: a total typed and not saved yet, split instead. */
+  async getForecastDays(projectionName: string, weekNo: number, weekTotal?: number): Promise<ForecastWeekDays> {
+    try {
+      const res = await apiClient().request<{ message?: RawForecastWeekDays }>({
+        method: 'POST',
+        url: '/api/method/upande_agriculture.mobile.api.getForecastDays',
+        data: { projection_name: projectionName, week_no: weekNo, ...(weekTotal != null ? { week_total: weekTotal } : {}) },
+      });
+      const m = res.data?.message ?? {};
+      return {
+        weekNo: Number(m.week_no ?? weekNo),
+        weekTotal: Number(m.week_total ?? 0),
+        source: String(m.source ?? ''),
+        editable: m.editable !== false,
+        days: (m.days ?? []).map((d) => ({
+          date: String(d.date ?? ''),
+          weekday: String(d.weekday ?? ''),
+          stems: Number(d.stems ?? 0),
+          note: String(d.note ?? ''),
+        })),
+      };
+    } catch (err) {
+      throw mapAxiosError(err);
+    }
+  },
+
+  /** Save a week's days; the week's revised total becomes their sum. */
+  async saveForecastDays(
+    projectionName: string,
+    weekNo: number,
+    days: ForecastDay[],
+  ): Promise<{ ok: boolean; message: string; weekTotal: number }> {
+    try {
+      const res = await apiClient().request<{ message?: { status?: string; message?: string; week_total?: number } }>({
+        method: 'POST',
+        url: '/api/method/upande_agriculture.mobile.api.saveForecastDays',
+        data: { projection_name: projectionName, week_no: weekNo, days },
+      });
+      const m = res.data?.message ?? {};
+      return { ok: m.status === 'success', message: String(m.message ?? ''), weekTotal: Number(m.week_total ?? 0) };
     } catch (err) {
       throw mapAxiosError(err);
     }
